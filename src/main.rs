@@ -68,24 +68,43 @@ _start:
     "#
 }
 
+/// SAFETY: must only be accessed if holding `&mut PORT`.
 const DIR01: *mut u32 = 0x41000080 as *mut u32;
+/// SAFETY: must only be accessed if holding `&mut PORT`.
 const OUT01: *mut u32 = 0x41000090 as *mut u32;
+
+/// Set LED0 On or Off.
+fn set_led0(_port: &mut PORT, on: bool) {
+    // SAFETY: we have an exclusive reference to `PORT`
+    // so it is safe to access PORT registers.
+    unsafe {
+        let dir = DIR01.read_volatile();
+        DIR01.write_volatile(dir | (1 << 2));
+
+        let mut out = OUT01.read_volatile();
+        // LED0 turns on when the pin output is low.
+        if on {
+            out &= !(1 << 2);
+        } else {
+            out |= 1 << 2;
+        }
+        OUT01.write_volatile(out);
+    }
+}
+
+mod port;
+use crate::port::PORT;
 
 // Declare the `main` function the code above calls into.
 #[unsafe(no_mangle)]
 extern "C" fn main() {
-    // set PB02 as output
-    unsafe {
-        DIR01.write_volatile(1 << 2);
-    }
+    // SAFETY: PORT::steal() is only called here.
+    let mut port = unsafe { PORT::steal() };
 
     let mut toggle: bool = false;
     loop {
         toggle = !toggle;
-        // set PB02 output level
-        unsafe {
-            OUT01.write_volatile((toggle as u32) << 2);
-        }
+        set_led0(&mut port, toggle);
         delay_1s();
     }
 }
