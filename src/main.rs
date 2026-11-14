@@ -1,6 +1,8 @@
 #![no_std]
 #![no_main]
 
+mod port;
+use crate::port::{PORT, PortDirection, PortPin};
 use core::panic::PanicInfo;
 
 #[panic_handler]
@@ -68,32 +70,14 @@ _start:
     "#
 }
 
-/// SAFETY: must only be accessed if holding `&mut PORT`.
-const DIR01: *mut u32 = 0x41000080 as *mut u32;
-/// SAFETY: must only be accessed if holding `&mut PORT`.
-const OUT01: *mut u32 = 0x41000090 as *mut u32;
+const LED0: PortPin = PortPin::PB02;
 
 /// Set LED0 On or Off.
-fn set_led0(_port: &mut PORT, on: bool) {
-    // SAFETY: we have an exclusive reference to `PORT`
-    // so it is safe to access PORT registers.
-    unsafe {
-        let dir = DIR01.read_volatile();
-        DIR01.write_volatile(dir | (1 << 2));
-
-        let mut out = OUT01.read_volatile();
-        // LED0 turns on when the pin output is low.
-        if on {
-            out &= !(1 << 2);
-        } else {
-            out |= 1 << 2;
-        }
-        OUT01.write_volatile(out);
-    }
+fn set_led0(port: &mut PORT, on: bool) {
+    port.set_pin_direction(LED0, PortDirection::Output);
+    // LED0 turns on when the pin output is low.
+    port.set_pin_output(LED0, !on);
 }
-
-mod port;
-use crate::port::PORT;
 
 // Declare the `main` function the code above calls into.
 #[unsafe(no_mangle)]
