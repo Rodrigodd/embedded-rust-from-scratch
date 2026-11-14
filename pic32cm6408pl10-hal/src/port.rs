@@ -21,14 +21,12 @@ struct PORTGroupRegisterBlock {
     pincfg: [u8; 32],
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy)]
 pub enum PortDirection {
     Input,
     Output,
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy)]
 pub enum PortGroup {
     A = 0,
@@ -49,7 +47,6 @@ impl PortPin {
 }
 
 /// Interface for the PORT Peripheral.
-#[allow(clippy::upper_case_acronyms)]
 pub struct PORT(());
 impl PORT {
     /// Create a new `PORT`.

@@ -1,6 +1,10 @@
+[workspace]
+members = ["pic32cm6408pl10-hal"]
+
 [package]
 name = "embedded-rust-from-scratch"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+pic32cm6408pl10-hal = { version = "0.1.0", path = "pic32cm6408pl10-hal" }
