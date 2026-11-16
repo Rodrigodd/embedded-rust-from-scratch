@@ -1,6 +1,28 @@
 #![no_std]
 
+use crate::{port::PORT, systick::SysTick};
+
 pub mod port;
+pub mod systick;
+
+/// Interface for all Peripherals.
+pub struct Peripherals {
+    pub port: PORT,
+    pub sys_tick: SysTick,
+}
+impl Peripherals {
+    /// Create a new `Peripherals`.
+    ///
+    /// # Safety
+    ///
+    /// This method should only be called once.
+    pub unsafe fn steal() -> Self {
+        Self {
+            port: unsafe { PORT::steal() },
+            sys_tick: unsafe { SysTick::steal() },
+        }
+    }
+}
 
 core::arch::global_asm! {
     r#"

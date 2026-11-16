@@ -2,7 +2,11 @@
 #![no_main]
 
 use core::panic::PanicInfo;
-use pic32cm6408pl10_hal::port::{PORT, PortDirection, PortPin};
+use pic32cm6408pl10_hal::{
+    Peripherals,
+    port::{PORT, PortDirection, PortPin},
+    systick::SysTick,
+};
 
 #[panic_handler]
 fn panic_handler(_: &PanicInfo) -> ! {
@@ -20,31 +24,21 @@ fn set_led0(port: &mut PORT, on: bool) {
 
 #[unsafe(no_mangle)]
 extern "C" fn main() {
-    // SAFETY: PORT::steal() is only called here.
-    let mut port = unsafe { PORT::steal() };
+    // SAFETY: Peripherals::steal() is only called here.
+    let mut peripherals = unsafe { Peripherals::steal() };
 
     let mut toggle: bool = false;
     loop {
         toggle = !toggle;
-        set_led0(&mut port, toggle);
-        delay_1s();
+        set_led0(&mut peripherals.port, toggle);
+        delay_1s(&mut peripherals.sys_tick);
     }
 }
 
-pub fn delay_1s() {
-    // count down 1.3 million times at 4MHz, 3 cycles per iteration, which
-    // equals to 1 second.
-    let count: u32 = 1_333_333;
-
-    // for instruction cycle counts, see:
-    // Cortex-M0+ Technical Reference Manual, Table 3-1
-    unsafe {
-        core::arch::asm!(
-            "2:",
-            "subs {count}, #1", // 1 cycle
-            "bne 2b", // 2 cycles if taken, 1 otherwise
-            count = inout(reg) count => _,
-            options(nomem, nostack),
-        );
-    }
+pub fn delay_1s(sys_tick: &mut SysTick) {
+    // Main clock is at 4MHz
+    sys_tick.init(4_000_000, false);
+    while !sys_tick.has_counted_to_zero() {}
+    // Stop the timer
+    sys_tick.write_control(false, false);
 }

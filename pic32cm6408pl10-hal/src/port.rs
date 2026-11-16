@@ -1,4 +1,5 @@
 #[repr(C)]
+// See section 27.6 of PIC32CM6408PL10064 Data Sheet
 struct PORTRegisterBlock {
     groups: [PORTGroupRegisterBlock; 2],
 }
