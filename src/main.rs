@@ -37,8 +37,14 @@ extern "C" fn main() {
 
 pub fn delay_1s(sys_tick: &mut SysTick) {
     // Main clock is at 4MHz
-    sys_tick.init(4_000_000, false);
-    while !sys_tick.has_counted_to_zero() {}
+    sys_tick.init(4_000_000, true);
+    while !sys_tick.has_counted_to_zero() {
+        wait_for_interrupt();
+    }
     // Stop the timer
     sys_tick.write_control(false, false);
+}
+
+fn wait_for_interrupt() {
+    unsafe { core::arch::asm!("WFI") }
 }

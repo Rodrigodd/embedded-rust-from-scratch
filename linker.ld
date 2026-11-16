@@ -14,13 +14,9 @@ SECTIONS {
         /* initial Stack Pointer.
          * Start at the end of SRAM (SP decreases as stack grows) */
         LONG(ORIGIN(SRAM) + LENGTH(SRAM))
-        /* initial Program Counter and `Reset` exception handler.
-         * Points to the `_start` function */
-        LONG(_start)
-        /* Fill the rest of Vector Table with 0s for now. This microcontroller
-         * reserves 32 external interrupts on top of the 15 default exceptions */
-        FILL(0x00)
-        . += 4 * (15 - 1 + 32);
+        
+        /* Exception handlers */
+        KEEP(*(.vector_table.handlers))
     }
 
     /* map all executable and read-only sections to FLASH */
@@ -65,3 +61,28 @@ data_start = ADDR(.data);
 data_end = data_start + SIZEOF(.data);
 
 load_data_start = LOADADDR(.data);
+
+/* Mark `Reset` as the entry so the linker does not warn about
+ * a missing `_start` */
+ENTRY(Reset)
+
+PROVIDE(NMI = DefaultExceptionHandler);
+PROVIDE(HardFault = DefaultExceptionHandler);
+PROVIDE(SVCall = DefaultExceptionHandler);
+PROVIDE(PendSV = DefaultExceptionHandler);
+PROVIDE(SysTick = DefaultExceptionHandler);
+PROVIDE(SYSTEM = DefaultExceptionHandler);
+PROVIDE(WDT = DefaultExceptionHandler);
+PROVIDE(RTC = DefaultExceptionHandler);
+PROVIDE(EIC = DefaultExceptionHandler);
+PROVIDE(NVMCTRL = DefaultExceptionHandler);
+PROVIDE(DMAC = DefaultExceptionHandler);
+PROVIDE(EVSYS = DefaultExceptionHandler);
+PROVIDE(SERCOM0 = DefaultExceptionHandler);
+PROVIDE(SERCOM1 = DefaultExceptionHandler);
+PROVIDE(TC0 = DefaultExceptionHandler);
+PROVIDE(TC1 = DefaultExceptionHandler);
+PROVIDE(TC2 = DefaultExceptionHandler);
+PROVIDE(TCC0 = DefaultExceptionHandler);
+PROVIDE(ADC0 = DefaultExceptionHandler);
+PROVIDE(AC = DefaultExceptionHandler);

@@ -24,16 +24,109 @@ impl Peripherals {
     }
 }
 
+// We declare an extern symbol for each exception handler
+unsafe extern "C" {
+    // See Table B1-3 of "ARMv6-M Architecture Reference Manual"
+    fn Reset();
+    fn NMI();
+    fn HardFault();
+    fn SVCall();
+    fn PendSV();
+    fn SysTick();
+
+    // See Table 4-3 of PIC32CM6408PL10048 Data Sheet
+    fn SYSTEM();
+    fn WDT();
+    fn RTC();
+    fn EIC();
+    fn NVMCTRL();
+    fn DMAC();
+    fn EVSYS();
+    fn SERCOM0();
+    fn SERCOM1();
+    fn TC0();
+    fn TC1();
+    fn TC2();
+    fn TCC0();
+    fn ADC0();
+    fn AC();
+
+}
+
+// A `fn()` is non-nullable, create a union that allows NULL.
+#[repr(C)]
+pub union Vector {
+    handle: unsafe extern "C" fn(),
+    reserved: u32,
+}
+
+#[used]
+#[unsafe(link_section = ".vector_table.handlers")]
+pub static VECTOR_TABLE: [Vector; 47] = [
+    // See Table B1-3 of "ARMv6-M Architecture Reference Manual"
+    Vector { handle: Reset },
+    Vector { handle: NMI },
+    Vector { handle: HardFault },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { handle: SVCall },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { handle: PendSV },
+    Vector { handle: SysTick },
+    // See Table 4-3 of PIC32CM6408PL10048 Data Sheet
+    Vector { handle: SYSTEM },
+    Vector { handle: WDT },
+    Vector { handle: RTC },
+    Vector { handle: EIC },
+    Vector { handle: NVMCTRL },
+    Vector { handle: DMAC },
+    Vector { handle: EVSYS },
+    Vector { handle: SERCOM0 },
+    Vector { handle: SERCOM1 },
+    Vector { handle: TC0 },
+    Vector { handle: TC1 },
+    Vector { handle: TC2 },
+    Vector { handle: TCC0 },
+    Vector { handle: ADC0 },
+    Vector { handle: AC },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+    Vector { reserved: 0 },
+];
+
+#[unsafe(export_name = "DefaultExceptionHandler")]
+unsafe extern "C" fn default_exception_handler() {}
+
 core::arch::global_asm! {
     r#"
-/* Declare `_start` label as an externally visible symbol */
-.global _start
+/* Declare `Reset` label as an externally visible symbol */
+.global Reset
 
-/* specifies that the symbol `_start` points to a thumb instruction */
+/* specifies that the symbol `Reset` points to a thumb instruction */
 .thumb_func
 
-/* our _start routine */
-_start:
+/* our Reset routine */
+Reset:
 
 /* zero .bss section */
 .Lzero_bss:
