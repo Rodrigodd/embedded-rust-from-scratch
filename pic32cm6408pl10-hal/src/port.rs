@@ -34,17 +34,35 @@ pub enum PortGroup {
     B = 1,
 }
 
+pub struct PortPinConfig {
+    /// Enable peripheral multiplexer.
+    pub peripheral_multiplexer: bool,
+    /// Enable connection between the pin and the peripherals, including PORT
+    /// itself.
+    pub input_buffer_enable: bool,
+    /// Enable pull-up resistor. Pulls with ~20kΩ. Requires `OUT=1` to work.
+    pub pull_enable: bool,
+    /// Enable output driver slew rate limit.
+    pub slew_rate_limit: bool,
+}
+
 #[derive(Clone, Copy)]
 pub struct PortPin {
     group: PortGroup,
     number: u8,
 }
 impl PortPin {
-    pub const PB02: Self = Self {
-        group: PortGroup::B,
-        number: 2,
-    };
+    pub const PB00: Self = groupb(0);
+    pub const PB02: Self = groupb(2);
+    pub const PB03: Self = groupb(3);
     // etc...
+}
+
+const fn groupb(number: u8) -> PortPin {
+    PortPin {
+        group: PortGroup::B,
+        number,
+    }
 }
 
 /// Interface for the PORT Peripheral.
@@ -72,6 +90,14 @@ impl PORT {
             group: unsafe { &raw mut (*self.ptr()).groups[group as usize] },
             _port: self,
         }
+    }
+
+    pub fn set_pin_config(&mut self, pin: PortPin, config: PortPinConfig) {
+        self.group(pin.group).set_pin_config(pin.number, config);
+    }
+
+    pub fn read_pin(&mut self, pin: PortPin) -> bool {
+        self.group(pin.group).read_pin(pin.number)
     }
 
     pub fn set_pin_direction(
@@ -138,5 +164,23 @@ impl PORTGroup<'_> {
             true => value |= mask,
         }
         self.write_out(value);
+    }
+
+    fn set_pin_config(&mut self, number: u8, config: PortPinConfig) {
+        unsafe {
+            let reg = &raw mut (*self.group).pincfg[number as usize];
+            let value = (config.slew_rate_limit as u8) << 4
+                | (config.pull_enable as u8) << 2
+                | (config.input_buffer_enable as u8) << 1
+                | (config.peripheral_multiplexer as u8);
+            reg.write_volatile(value);
+        }
+    }
+
+    fn read_pin(&self, number: u8) -> bool {
+        unsafe {
+            let reg = &raw const (*self.group).r#in;
+            reg.read_volatile() & (1 << number) != 0
+        }
     }
 }
