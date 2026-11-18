@@ -1,7 +1,10 @@
 #![no_std]
 
-use crate::{port::PORT, systick::SysTick};
+use crate::{eic::EIC, mclk::MCLK, nvic::NVIC, port::PORT, systick::SysTick};
 
+pub mod eic;
+pub mod mclk;
+pub mod nvic;
 pub mod port;
 pub mod systick;
 
@@ -9,6 +12,9 @@ pub mod systick;
 pub struct Peripherals {
     pub port: PORT,
     pub sys_tick: SysTick,
+    pub mclk: MCLK,
+    pub eic: EIC,
+    pub nvic: NVIC,
 }
 impl Peripherals {
     /// Create a new `Peripherals`.
@@ -20,6 +26,9 @@ impl Peripherals {
         Self {
             port: unsafe { PORT::steal() },
             sys_tick: unsafe { SysTick::steal() },
+            mclk: unsafe { MCLK::steal() },
+            eic: unsafe { EIC::steal() },
+            nvic: unsafe { NVIC::steal() },
         }
     }
 }

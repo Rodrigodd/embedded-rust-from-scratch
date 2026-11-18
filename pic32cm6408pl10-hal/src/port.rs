@@ -28,7 +28,7 @@ pub enum PortDirection {
     Output,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PortGroup {
     A = 0,
     B = 1,
@@ -46,16 +46,27 @@ pub struct PortPinConfig {
     pub slew_rate_limit: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PortPin {
     group: PortGroup,
     number: u8,
 }
 impl PortPin {
-    pub const PB00: Self = groupb(0);
     pub const PB02: Self = groupb(2);
     pub const PB03: Self = groupb(3);
     // etc...
+
+    /// Returns the number of the associated EXTINTn line, if any.
+    ///
+    /// See section 2.3. "Pinout and Multiplexing" of the datasheet.
+    pub fn extint(&self) -> Option<u8> {
+        Some(match *self {
+            Self::PB02 => 2,
+            Self::PB03 => 3,
+            // etc...
+            _ => return None,
+        })
+    }
 }
 
 const fn groupb(number: u8) -> PortPin {
@@ -112,6 +123,16 @@ impl PORT {
     pub fn set_pin_output(&mut self, pin: PortPin, level: bool) {
         self.group(pin.group)
             .set_pins_output(1u32 << pin.number as u32, level);
+    }
+
+    /// Set the peripheral function for the pin.
+    ///
+    /// See section 2.3. "Pinout and Multiplexing" of the datasheet for the
+    /// functions avaliable for each pin, and they corresponding number (from A
+    /// to J).
+    pub fn set_pin_mux(&mut self, pin: PortPin, peripheral_function: u8) {
+        self.group(pin.group)
+            .set_pin_mux(pin.number, peripheral_function);
     }
 }
 
@@ -181,6 +202,18 @@ impl PORTGroup<'_> {
         unsafe {
             let reg = &raw const (*self.group).r#in;
             reg.read_volatile() & (1 << number) != 0
+        }
+    }
+
+    fn set_pin_mux(&self, number: u8, peripheral_function: u8) {
+        unsafe {
+            let idx = number / 2;
+            let offset = 4 * (number % 2);
+            let reg = &raw mut (*self.group).pmux[idx as usize];
+            let value = reg.read_volatile();
+            reg.write_volatile(
+                (value & !(0xF << offset)) | (peripheral_function << offset),
+            );
         }
     }
 }
