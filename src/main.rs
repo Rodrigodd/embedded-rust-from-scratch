@@ -7,6 +7,7 @@ use core::{
 };
 use pic32cm6408pl10_hal::{
     Peripherals,
+    critical_section::{Mutex, critical_section},
     eic::{EIC, EicSensing},
     mclk::{MCLK, MclkPeripheral},
     nvic::{NVIC, NvicInterrupt},
@@ -20,40 +21,27 @@ fn panic_handler(_: &PanicInfo) -> ! {
 }
 
 static BUTTON_DOWN: AtomicBool = AtomicBool::new(false);
+static SHARED_EIC: Mutex<Option<EIC>> = Mutex::new(None);
 
 #[unsafe(export_name = "EIC")]
 extern "C" fn eic_interrupt_handler() {
     let extint = SW0.extint().unwrap();
 
-    // calling `EIC::steal()` here is unsound!
-    let mut eic = unsafe { EIC::steal() };
+    critical_section(|cs| {
+        let eic = SHARED_EIC.access(cs).as_mut().unwrap();
 
-    eic.enable(false);
-    let (_, sense) = eic.get_extint_config(extint);
-    if sense == EicSensing::High {
-        eic.set_extint_config(extint, false, EicSensing::Low);
-        BUTTON_DOWN.store(false, Ordering::Relaxed);
-    } else {
-        eic.set_extint_config(extint, false, EicSensing::High);
-        BUTTON_DOWN.store(true, Ordering::Relaxed);
-    }
-    eic.clear_interrupt(extint);
-    eic.enable(true);
-}
-
-#[unsafe(export_name = "HardFault")]
-extern "C" fn hard_fault_handler() {
-    // SAFETY: we are in hard fault, who cares
-    unsafe {
-        let mut port = PORT::steal();
-        let mut sys_tick = SysTick::steal();
-        let mut toggle = false;
-        loop {
-            toggle = !toggle;
-            set_led0(&mut port, toggle);
-            delay(&mut sys_tick, 60);
+        eic.enable(false);
+        let (_, sense) = eic.get_extint_config(extint);
+        if sense == EicSensing::High {
+            eic.set_extint_config(extint, false, EicSensing::Low);
+            BUTTON_DOWN.store(false, Ordering::Relaxed);
+        } else {
+            eic.set_extint_config(extint, false, EicSensing::High);
+            BUTTON_DOWN.store(true, Ordering::Relaxed);
         }
-    }
+        eic.clear_interrupt(extint);
+        eic.enable(true);
+    });
 }
 
 const LED0: PortPin = PortPin::PB02;
@@ -68,12 +56,7 @@ fn set_led0(port: &mut PORT, on: bool) {
 // Low level means pressed
 const SW0: PortPin = PortPin::PB03;
 
-fn config_sw0_interrupt(
-    port: &mut PORT,
-    mclk: &mut MCLK,
-    eic: &mut EIC,
-    nvic: &mut NVIC,
-) {
+fn config_sw0_interrupt(port: &mut PORT, mclk: &mut MCLK, nvic: &mut NVIC) {
     // config SW0 as pull-up input, connected to EXTINT[3].
     port.set_pin_direction(SW0, PortDirection::Input);
     port.set_pin_mux(SW0, 0);
@@ -91,10 +74,13 @@ fn config_sw0_interrupt(
     // enable EIC clock
     mclk.enable_peripheral_clock(MclkPeripheral::EicApb, true);
 
-    let extint = SW0.extint().unwrap();
-    eic.set_extint_config(extint, false, EicSensing::Low);
-    eic.enable_interrupt(extint, true);
-    eic.enable(true);
+    critical_section(|cs| {
+        let extint = SW0.extint().unwrap();
+        let eic = SHARED_EIC.access(cs).as_mut().unwrap();
+        eic.set_extint_config(extint, false, EicSensing::Low);
+        eic.enable_interrupt(extint, true);
+        eic.enable(true);
+    });
 
     nvic.enable_interrupt(NvicInterrupt::Eic, true);
 }
@@ -104,13 +90,16 @@ extern "C" fn main() {
     // SAFETY: Peripherals::steal() is only called here.
     let mut peripherals = unsafe { Peripherals::steal() };
 
+    critical_section(move |cs| {
+        *SHARED_EIC.access(cs) = Some(peripherals.eic);
+    });
+
     let sys_tick = &mut peripherals.sys_tick;
     let port = &mut peripherals.port;
     let mclk = &mut peripherals.mclk;
-    let eic = &mut peripherals.eic;
     let nvic = &mut peripherals.nvic;
 
-    config_sw0_interrupt(port, mclk, eic, nvic);
+    config_sw0_interrupt(port, mclk, nvic);
 
     let mut toggle: bool = false;
     loop {

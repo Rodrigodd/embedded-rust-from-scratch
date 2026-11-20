@@ -2,6 +2,7 @@
 
 use crate::{eic::EIC, mclk::MCLK, nvic::NVIC, port::PORT, systick::SysTick};
 
+pub mod critical_section;
 pub mod eic;
 pub mod mclk;
 pub mod nvic;
