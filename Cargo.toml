@@ -8,3 +8,9 @@ edition = "2024"
 
 [dependencies]
 pic32cm6408pl10-hal = { version = "0.1.0", path = "pic32cm6408pl10-hal" }
+
+[profile.opt]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = 'abort'
