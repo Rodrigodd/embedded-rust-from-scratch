@@ -39,15 +39,29 @@ SECTIONS {
     } > FLASH
 
 
-    /* map zero-initialized data to SRAM */
-    .bss : {
+    /* map zero-initialized data to SRAM, 4-byte aligned */
+    .bss : ALIGN(4) {
         *(.bss)
         *(.bss.*)
+        /* also align the end address of the section */
+        . = ALIGN(4);
     } > SRAM
-    
-    /* map initialized ram data to SRAM, but stored in FLASH */
-    .data : {
+
+    /* map initialized ram data to SRAM, but stored in FLASH, 4-byte aligned */
+    .data : ALIGN(4) {
         *(.data)
         *(.data.*)
+        /* also align the end address of the section */
+        . = ALIGN(4);
     } > SRAM AT> FLASH
 }
+
+
+/* declare symbols for initializing SRAM at runtime */
+bss_start = ADDR(.bss);
+bss_end = bss_start + SIZEOF(.bss);
+
+data_start = ADDR(.data);
+data_end = data_start + SIZEOF(.data);
+
+load_data_start = LOADADDR(.data);
