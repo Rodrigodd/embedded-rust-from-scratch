@@ -9,6 +9,20 @@ MEMORY {
 /* then we declare our output sections, what input sections they should contain,
  * and where they should be located in memory. */
 SECTIONS {
+    /* define the .vector_table at start of FLASH */
+    .vector_table ORIGIN(FLASH) : {
+        /* initial Stack Pointer.
+         * Start at the end of SRAM (SP decreases as stack grows) */
+        LONG(ORIGIN(SRAM) + LENGTH(SRAM))
+        /* initial Program Counter and `Reset` exception handler.
+         * Points to the `_start` function */
+        LONG(_start)
+        /* Fill the rest of Vector Table with 0s for now. This microcontroller
+         * reserves 32 external interrupts on top of the 15 default exceptions */
+        FILL(0x00)
+        . += 4 * (15 - 1 + 32);
+    }
+
     /* map all executable and read-only sections to FLASH */
     .text : { 
         *(.text)
